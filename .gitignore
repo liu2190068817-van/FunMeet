@@ -1,0 +1,31 @@
+# Local secrets and environment-specific configs
+/src/main/resources/application-local.yml
+src/main/resources/application-local.yml
+*.local
+.env
+.env.*
+
+# Maven & Java build outputs
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# IntelliJ IDEA & IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Frontend (Vite / pnpm / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

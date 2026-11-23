@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.activityplatform.mapper.UserMapper">
+
+    <!--
+        只更新当前用户明确提供的昵称或头像字段。
+        动态 SQL 保留未提供字段原值，并支持将允许为空的头像字段清空。
+    -->
+    <update id="updateProfile">
+        UPDATE `User`
+        <set>
+            <if test="nicknameProvided">
+                nickname = #{nickname},
+            </if>
+            <if test="avatarUrlProvided">
+                avatar_url = #{avatarUrl},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+</mapper>
