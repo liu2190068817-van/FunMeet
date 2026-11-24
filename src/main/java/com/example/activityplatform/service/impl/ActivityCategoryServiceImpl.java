@@ -2,6 +2,7 @@ package com.example.activityplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.exception.CategoryNameAlreadyExistsException;
 import com.example.activityplatform.exception.CategoryNotFoundException;
 import com.example.activityplatform.exception.InvalidCategoryRequestException;
@@ -25,6 +26,7 @@ import java.util.List;
 public class ActivityCategoryServiceImpl implements ActivityCategoryService {
 
     private final ActivityCategoryMapper categoryMapper;
+    private final ActivityCacheService activityCacheService;
 
     /**
      * 查询状态为 ACTIVE 的分类，并按排序值和 ID 升序返回。
@@ -79,6 +81,8 @@ public class ActivityCategoryServiceImpl implements ActivityCategoryService {
         } catch (DuplicateKeyException exception) {
             throw new CategoryNameAlreadyExistsException();
         }
+
+        activityCacheService.evictListAfterCommit();
 
         return new AdminActivityCategoryVO(
                 category.getId(),
@@ -140,6 +144,8 @@ public class ActivityCategoryServiceImpl implements ActivityCategoryService {
         } catch (DuplicateKeyException exception) {
             throw new CategoryNameAlreadyExistsException();
         }
+
+        activityCacheService.evictListAfterCommit();
 
         return new AdminActivityCategoryVO(
                 category.getId(),
@@ -204,6 +210,8 @@ public class ActivityCategoryServiceImpl implements ActivityCategoryService {
                 throw new CategoryNotFoundException();
             }
         }
+
+        activityCacheService.evictListAfterCommit();
 
         return new AdminActivityCategoryVO(
                 category.getId(),

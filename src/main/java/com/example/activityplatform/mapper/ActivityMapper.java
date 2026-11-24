@@ -43,6 +43,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
      * @param id 活动 ID
      * @return 活动记录；不存在时返回 null
      */
+    // 执行悲观行锁，防超卖
     @Select("SELECT * FROM activities WHERE id = #{id} FOR UPDATE")
     Activity selectByIdForUpdate(@Param("id") Long id);
 

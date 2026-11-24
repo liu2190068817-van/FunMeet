@@ -1,5 +1,6 @@
 package com.example.activityplatform.service.impl;
 
+import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.enumeration.ActivityStatus;
 import com.example.activityplatform.enumeration.RegistrationStatus;
 import com.example.activityplatform.exception.ActivityNotFoundException;
@@ -32,6 +33,9 @@ class ActivityServiceImplTest {
 
     @Mock
     private ActivityCategoryMapper categoryMapper;
+
+    @Mock
+    private ActivityCacheService activityCacheService;
 
     @InjectMocks
     private ActivityServiceImpl activityService;

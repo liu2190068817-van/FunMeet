@@ -65,6 +65,15 @@ public interface ActivityRegistrationMapper extends BaseMapper<ActivityRegistrat
     int cancelActiveRegistration(@Param("id") Long id);
 
     /**
+     * 查询指定活动当前所有有效报名用户的 ID，用于 Redis 报名库存懒加载初始化。
+     *
+     * @param activityId 活动 ID
+     * @return ACTIVE 状态用户 ID 列表
+     */
+    @Select("SELECT user_id FROM activity_registrations WHERE activity_id = #{activityId} AND status = 'ACTIVE'")
+    List<Long> selectActiveUserIdsByActivityId(@Param("activityId") Long activityId);
+
+    /**
      * 查询当前用户的所有报名及活动摘要，不过滤报名或活动状态。
      *
      * @param userId 当前用户 ID

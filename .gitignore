@@ -26,6 +26,11 @@ frontend/dist/
 frontend/.vite/
 *.log
 
+# Performance test tokens and raw results
+perf/tokens.csv
+perf/single-token.csv
+perf/results/
+
 # OS files
 .DS_Store
 Thumbs.db

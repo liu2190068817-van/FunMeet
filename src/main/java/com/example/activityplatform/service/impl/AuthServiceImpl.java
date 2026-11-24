@@ -142,8 +142,10 @@ public class AuthServiceImpl implements AuthService {
             throw new BadOpaqueTokenException("Account is unavailable");
         }
         return new DefaultOAuth2AuthenticatedPrincipal(
+                // 用户 ID
                 Long.toString(userId),
                 Map.<String, Object>of("sub", Long.toString(userId)),
+                // 用户角色
                 List.of(new SimpleGrantedAuthority("ROLE_" + user.getRoleCode())));
     }
 }

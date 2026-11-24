@@ -1,5 +1,6 @@
 package com.example.activityplatform.service.impl;
 
+import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.common.PageResult;
 import com.example.activityplatform.enumeration.ActivityStatus;
 import com.example.activityplatform.enumeration.RegistrationStatus;
@@ -48,23 +49,26 @@ public class ActivityServiceImpl implements ActivityService {
     private final ActivityMapper activityMapper;
     private final ActivityCategoryMapper categoryMapper;
     private final ActivityRegistrationMapper registrationMapper;
+    private final ActivityCacheService activityCacheService;
 
     /**
-     * 将查询边界转换为数据库使用的 UTC，再按同一筛选条件统计和取页。
+     * 将查询边界转换为数据库使用的 UTC，再按同一筛选条件统计和取页；高频默认列表走短 TTL 缓存。
+     * 不在方法外层加 @Transactional，避免命中 Redis 缓存时仍无谓占用 MySQL 连接池。
      */
     @Override
-    @Transactional(readOnly = true)
     public PageResult<PublicActivityListVO> listPublicActivities(ActivityQueryDTO query) {
         String keyword = query.getKeyword() == null ? null : query.getKeyword().strip();
         LocalDateTime from = query.getFrom() == null ? null : LocalDateTime.ofInstant(query.getFrom().toInstant(), ZoneOffset.UTC);
         LocalDateTime to = query.getTo() == null ? null : LocalDateTime.ofInstant(query.getTo().toInstant(), ZoneOffset.UTC);
-        // 计算分页参数
-        int size = query.getPageSize(); // 每页大小
-        long offset = (query.getPage() - 1L) * size; // 从第几页开始查
-        long total = activityMapper.countPublic(keyword, query.getCategoryId(), from, to);
-        List<PublicActivityListVO> records = offset >= total ? List.of() :
-                activityMapper.selectPublicPage(keyword, query.getCategoryId(), from, to, offset, size);
-        return new PageResult<>(total, records);
+        int page = query.getPage();
+        int size = query.getPageSize();
+        long offset = (page - 1L) * size;
+        return activityCacheService.getOrLoadPublicList(keyword, query.getCategoryId(), from, to, page, size, () -> {
+            long total = activityMapper.countPublic(keyword, query.getCategoryId(), from, to);
+            List<PublicActivityListVO> records = offset >= total ? List.of() :
+                    activityMapper.selectPublicPage(keyword, query.getCategoryId(), from, to, offset, size);
+            return new PageResult<>(total, records);
+        });
     }
 
     /**
@@ -76,15 +80,17 @@ public class ActivityServiceImpl implements ActivityService {
         return activityMapper.selectOrganizedActivities(organizerId);
     }
     /**
-     * 查询已发布活动的公开详情，并按 UTC 时间计算当前报名状态。
+     * 查询已发布活动的公开详情（Cache-Aside 缓存），并按 UTC 当前时间实时计算报名状态。
+     * 不在方法外层加 @Transactional，避免命中 Redis 缓存时仍无谓占用 MySQL 连接池。
      *
      * @param id 活动 ID
      * @return 活动详情
      */
     @Override
-    @Transactional(readOnly = true)
     public PublicActivityDetailVO getPublicActivityDetail(Long id) {
-        PublicActivityDetailVO detail = activityMapper.selectPublicActivityDetail(id);
+        // 调用缓存服务获取活动详情
+        PublicActivityDetailVO detail = activityCacheService.getOrLoadActivityDetail(
+                id, () -> activityMapper.selectPublicActivityDetail(id));
         if (detail == null) {
             throw new ActivityNotFoundException();
         }
@@ -202,6 +208,7 @@ public class ActivityServiceImpl implements ActivityService {
 
         long activeRegistrationCount = registrationMapper.countActiveByActivityId(id);
         if (activeRegistrationCount > 0 && protectedDetailsChanged) {
+            // 活动有人已经报名，则不允许修改开始时间、结束时间和报名截止时间
             throw new ActivityHasRegistrationsException();
         }
         if (request.getMaxParticipants() != null) {
@@ -247,6 +254,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (activityMapper.updateById(activity) == 0) {
             throw new ActivityNotFoundException();
         }
+        // V2.0: 修改活动后，需要删除缓存中的活动详情和列表数据，以便重新加载最新数据
+        activityCacheService.evictActivityStockAndListAfterCommit(id);
         return toActivityUpdatedVO(activity);
     }
 
@@ -311,6 +320,8 @@ public class ActivityServiceImpl implements ActivityService {
         // 以状态为条件原子更新；成功路径只执行一次数据库写操作。
         int updatedRows = activityMapper.approvePendingActivity(id, reviewerId);
         if (updatedRows > 0) {
+            // V2.0: 批准活动后，需要删除缓存中的活动详情和列表数据，以便重新加载最新数据
+            activityCacheService.evictActivityAndListAfterCommit(id);
             return;
         }
 
@@ -385,6 +396,7 @@ public class ActivityServiceImpl implements ActivityService {
     public void cancelOrganizedActivity(Long organizerId, Long id) {
         int updatedRows = activityMapper.cancelOrganizedActivity(id, organizerId);
         if (updatedRows > 0) {
+            activityCacheService.evictActivityStockAndListAfterCommit(id);
             return;
         }
 
@@ -425,6 +437,7 @@ public class ActivityServiceImpl implements ActivityService {
         if (updatedRows == 0) {
             throw new ActivityNotStartedException();
         }
+        activityCacheService.evictActivityStockAndListAfterCommit(id);
     }
 
     /**
@@ -437,6 +450,7 @@ public class ActivityServiceImpl implements ActivityService {
     public void cancelActivity(Long id) {
         int updatedRows = activityMapper.cancelPublishedActivity(id);
         if (updatedRows > 0) {
+            activityCacheService.evictActivityStockAndListAfterCommit(id);
             return;
         }
 

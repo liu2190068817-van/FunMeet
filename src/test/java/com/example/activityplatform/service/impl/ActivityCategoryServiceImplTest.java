@@ -1,6 +1,7 @@
 package com.example.activityplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.exception.CategoryNameAlreadyExistsException;
 import com.example.activityplatform.exception.CategoryNotFoundException;
 import com.example.activityplatform.exception.InvalidCategoryRequestException;
@@ -31,11 +32,14 @@ class ActivityCategoryServiceImplTest {
     @Mock
     private ActivityCategoryMapper categoryMapper;
 
+    @Mock
+    private ActivityCacheService activityCacheService;
+
     private ActivityCategoryServiceImpl categoryService;
 
     @BeforeEach
     void setUp() {
-        categoryService = new ActivityCategoryServiceImpl(categoryMapper);
+        categoryService = new ActivityCategoryServiceImpl(categoryMapper, activityCacheService);
     }
 
     @Test
