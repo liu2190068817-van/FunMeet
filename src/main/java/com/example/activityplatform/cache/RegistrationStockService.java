@@ -82,6 +82,23 @@ public class RegistrationStockService {
     );
 
     /**
+     * 候补自动转正时的原子用户替换脚本：仅将取消者从集合移除并把转正者加入集合，剩余名额保持不变（避免超卖）。
+     * KEYS[1] = stockKey, KEYS[2] = usersKey
+     * ARGV[1] = canceledUserId, ARGV[2] = promotedUserId, ARGV[3] = ttlSeconds
+     */
+    private static final DefaultRedisScript<Long> PROMOTE_SWAP_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('EXISTS', KEYS[1]) == 0 then\n" +
+            "  return 0\n" +
+            "end\n" +
+            "redis.call('SREM', KEYS[2], ARGV[1])\n" +
+            "redis.call('SADD', KEYS[2], ARGV[2])\n" +
+            "redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3]))\n" +
+            "redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))\n" +
+            "return 1",
+            Long.class
+    );
+
+    /**
      * 原子懒加载初始化脚本：仅在 stockKey 不存在时写入剩余名额和当前有效用户集合，避免并发覆盖。
      * KEYS[1] = stockKey, KEYS[2] = usersKey
      * ARGV[1] = remainingStock, ARGV[2] = ttlSeconds, ARGV[3..N] = activeUserIds
@@ -215,6 +232,32 @@ public class RegistrationStockService {
         } catch (Exception ex) {
             log.warn("Redis Lua releaseOrCompensate failed, evicting keys to force rebuild. activityId={}, userId={}, reason={}",
                     activityId, userId, ex.getMessage());
+            evictStock(activityId);
+        }
+    }
+
+    /**
+     * 取消报名触发候补自动转正后，原子替换 Redis 已占名额用户集合中的成员（不增加剩余名额）。
+     */
+    public void swapUserOnPromotion(Long activityId, Long canceledUserId, Long promotedUserId) {
+        if (!isRedisLuaEnabled()) {
+            return;
+        }
+        try {
+            List<String> keys = List.of(
+                    CacheKeyBuilder.registrationStockKey(activityId),
+                    CacheKeyBuilder.registrationUsersKey(activityId)
+            );
+            stringRedisTemplate.execute(
+                    PROMOTE_SWAP_SCRIPT,
+                    keys,
+                    String.valueOf(canceledUserId),
+                    String.valueOf(promotedUserId),
+                    String.valueOf(STOCK_TTL_SECONDS)
+            );
+        } catch (Exception ex) {
+            log.warn("Redis Lua swapUserOnPromotion failed, evicting stock. activityId={}, reason={}",
+                    activityId, ex.getMessage());
             evictStock(activityId);
         }
     }

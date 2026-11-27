@@ -2,6 +2,7 @@ package com.example.activityplatform.service.impl;
 
 import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.cache.RegistrationStockService;
+import com.example.activityplatform.outbox.OutboxEventService;
 import com.example.activityplatform.enumeration.ActivityStatus;
 import com.example.activityplatform.exception.ActivityAlreadyStartedException;
 import com.example.activityplatform.exception.ActivityFullException;
@@ -14,8 +15,10 @@ import com.example.activityplatform.exception.RegistrationNotFoundException;
 import com.example.activityplatform.exception.ActivityOwnershipException;
 import com.example.activityplatform.mapper.ActivityMapper;
 import com.example.activityplatform.mapper.ActivityRegistrationMapper;
+import com.example.activityplatform.mapper.ActivityWaitlistMapper;
 import com.example.activityplatform.pojo.entity.Activity;
 import com.example.activityplatform.pojo.entity.ActivityRegistration;
+import com.example.activityplatform.pojo.entity.ActivityWaitlist;
 import com.example.activityplatform.pojo.vo.ActivityRegistrationListVO;
 import com.example.activityplatform.pojo.vo.ActivityRegistrationVO;
 import com.example.activityplatform.pojo.vo.MyActivityRegistrationVO;
@@ -37,8 +40,10 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     private final ActivityMapper activityMapper;
     private final ActivityRegistrationMapper activityRegistrationMapper;
+    private final ActivityWaitlistMapper activityWaitlistMapper;
     private final ActivityCacheService activityCacheService;
     private final RegistrationStockService registrationStockService;
+    private final OutboxEventService outboxEventService;
     private final TransactionTemplate transactionTemplate;
 
     /**
@@ -59,7 +64,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     }
 
     /**
-     * 并发报名入口：在事务外层优先执行 Redis Lua 原子预扣与防重（快速拦截满员/重复流量），
+     * 并发报名入口：在事务外层优先执行 Redis Lua 原子预扣与防重（快速拦截满员/重复流量）， 注意Redis Lua为什么能完美平替分布式锁
      * 预扣成功后进入 MySQL 事务兜底落库；若落库失败则立即补偿归还 Redis 预扣名额。
      * Redis 不可用或切换为 db 模式时，自动降级直走 V1.0 MySQL 行锁事务。
      */
@@ -181,6 +186,9 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         response.setStatus(existingRegistration.getStatus());
         response.setRegisteredAt(existingRegistration.getRegisteredAt());
         response.setCurrentParticipants(updatedActivity.getCurrentParticipants());
+        // 与报名落库同事务写入 Outbox，保证报名成功必然可靠投递站内通知。
+        outboxEventService.recordRegistrationConfirmed(
+                existingRegistration.getId(), activityId, updatedActivity.getTitle(), userId);
         activityCacheService.evictActivityAndListAfterCommit(activityId);
         return response;
     }
@@ -221,22 +229,82 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             throw new RegistrationNotFoundException();
         }
 
-        int decrementedRows = activityMapper.decrementParticipantCountForCancellation(activityId);
-        if (decrementedRows == 0) {
-            // 抛出运行时异常以回滚报名状态更新，避免状态与人数不一致。
-            throw new IllegalStateException("Active registration exists but participant count cannot be decremented");
+        // 检查是否存在可自动递补转正的候补队首（活动仍已发布且未过报名截止时间）
+        Long promotedUserId = tryAutoPromoteWaitlist(activity, now);
+
+        if (promotedUserId == null) {
+            // 无候补转正，去数据库检查并减去活动人数1个
+            int decrementedRows = activityMapper.decrementParticipantCountForCancellation(activityId);
+            if (decrementedRows == 0) {
+                // 抛出运行时异常以回滚报名状态更新，避免状态与人数不一致。
+                throw new IllegalStateException("Active registration exists but participant count cannot be decremented");
+            }
         }
+        outboxEventService.recordRegistrationCanceled(
+                registration.getId(), activityId, activity.getTitle(), userId);
         activityCacheService.evictActivityAndListAfterCommit(activityId);
+        final Long finalPromotedUserId = promotedUserId;
+        // 在事务提交后执行Redis同步操作
+        Runnable redisSyncAction = () -> {
+            if (finalPromotedUserId != null) {
+                // 情况 A：有人候补自动转正了！
+                registrationStockService.swapUserOnPromotion(activityId, userId, finalPromotedUserId);
+            } else {
+                // 情况 B：无人候补自动转正，释放名额
+                registrationStockService.releaseOrCompensate(activityId, userId);
+            }
+        };
+        // 把改 Redis 的动作延后到 MySQL 事务真正 COMMIT 成功后才执行
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    registrationStockService.releaseOrCompensate(activityId, userId);
+                    redisSyncAction.run();
                 }
             });
         } else {
-            registrationStockService.releaseOrCompensate(activityId, userId);
+            redisSyncAction.run();
         }
+    }
+
+    /**
+     * 在取消报名同一事务内尝试将候补队列队首自动转正；转正成功时保持活动人数不变并写入 Outbox 通知。
+     *
+     * @return 转正成功的用户 ID；无符合条件的候补时返回 null
+     */
+    private Long tryAutoPromoteWaitlist(Activity activity, LocalDateTime now) {
+        if (activity.getStatus() != ActivityStatus.PUBLISHED || !activity.getSignupDeadline().isAfter(now)) {
+            return null;
+        }
+        // 查询候补队列队首
+        ActivityWaitlist candidate = activityWaitlistMapper.selectFirstWaitingForUpdate(activity.getId());
+        if (candidate == null) {
+            // 没有候补队列 直接结束
+            return null;
+        }
+        // 标记候补队列队首为已转正
+        int promotedRows = activityWaitlistMapper.markPromoted(candidate.getId());
+        if (promotedRows == 0) {
+            return null;
+        }
+
+        Long candidateUserId = candidate.getUserId();
+        ActivityRegistration existing = activityRegistrationMapper
+                .selectByActivityIdAndUserIdForUpdate(activity.getId(), candidateUserId);
+        if (existing == null) {
+            ActivityRegistration registration = new ActivityRegistration();
+            registration.setActivityId(activity.getId());
+            registration.setUserId(candidateUserId);
+            registration.setStatus("ACTIVE");
+            registration.setRegisteredAt(now);
+            activityRegistrationMapper.insert(registration);
+        } else if ("CANCELED".equals(existing.getStatus())) {
+            activityRegistrationMapper.reactivateCanceledRegistration(existing.getId());
+        }
+
+        outboxEventService.recordWaitlistPromoted(
+                candidate.getId(), activity.getId(), activity.getTitle(), candidateUserId);
+        return candidateUserId;
     }
 
     /**

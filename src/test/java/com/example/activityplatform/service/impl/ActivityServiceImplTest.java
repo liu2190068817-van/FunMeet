@@ -1,6 +1,7 @@
 package com.example.activityplatform.service.impl;
 
 import com.example.activityplatform.cache.ActivityCacheService;
+import com.example.activityplatform.outbox.OutboxEventService;
 import com.example.activityplatform.enumeration.ActivityStatus;
 import com.example.activityplatform.enumeration.RegistrationStatus;
 import com.example.activityplatform.exception.ActivityNotFoundException;
@@ -9,6 +10,7 @@ import com.example.activityplatform.exception.ActivityNotPublishedException;
 import com.example.activityplatform.exception.InvalidActivityRejectionRequestException;
 import com.example.activityplatform.mapper.ActivityMapper;
 import com.example.activityplatform.mapper.ActivityCategoryMapper;
+import com.example.activityplatform.mapper.ActivityWaitlistMapper;
 import com.example.activityplatform.pojo.entity.Activity;
 import com.example.activityplatform.pojo.vo.AdminActivityListVO;
 import org.junit.jupiter.api.Test;
@@ -35,7 +37,13 @@ class ActivityServiceImplTest {
     private ActivityCategoryMapper categoryMapper;
 
     @Mock
+    private ActivityWaitlistMapper waitlistMapper;
+
+    @Mock
     private ActivityCacheService activityCacheService;
+
+    @Mock
+    private OutboxEventService outboxEventService;
 
     @InjectMocks
     private ActivityServiceImpl activityService;

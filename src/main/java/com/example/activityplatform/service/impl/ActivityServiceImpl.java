@@ -2,6 +2,7 @@ package com.example.activityplatform.service.impl;
 
 import com.example.activityplatform.cache.ActivityCacheService;
 import com.example.activityplatform.common.PageResult;
+import com.example.activityplatform.outbox.OutboxEventService;
 import com.example.activityplatform.enumeration.ActivityStatus;
 import com.example.activityplatform.enumeration.RegistrationStatus;
 import com.example.activityplatform.exception.ActivityNotFoundException;
@@ -20,6 +21,7 @@ import com.example.activityplatform.exception.InvalidActivityRequestException;
 import com.example.activityplatform.mapper.ActivityCategoryMapper;
 import com.example.activityplatform.mapper.ActivityMapper;
 import com.example.activityplatform.mapper.ActivityRegistrationMapper;
+import com.example.activityplatform.mapper.ActivityWaitlistMapper;
 import com.example.activityplatform.pojo.dto.ActivityQueryDTO;
 import com.example.activityplatform.pojo.dto.CreateActivityDTO;
 import com.example.activityplatform.pojo.dto.UpdateActivityDTO;
@@ -49,7 +51,9 @@ public class ActivityServiceImpl implements ActivityService {
     private final ActivityMapper activityMapper;
     private final ActivityCategoryMapper categoryMapper;
     private final ActivityRegistrationMapper registrationMapper;
+    private final ActivityWaitlistMapper waitlistMapper;
     private final ActivityCacheService activityCacheService;
+    private final OutboxEventService outboxEventService;
 
     /**
      * 将查询边界转换为数据库使用的 UTC，再按同一筛选条件统计和取页；高频默认列表走短 TTL 缓存。
@@ -320,6 +324,10 @@ public class ActivityServiceImpl implements ActivityService {
         // 以状态为条件原子更新；成功路径只执行一次数据库写操作。
         int updatedRows = activityMapper.approvePendingActivity(id, reviewerId);
         if (updatedRows > 0) {
+            Activity approved = activityMapper.selectById(id);
+            if (approved != null) {
+                outboxEventService.recordActivityApproved(id, approved.getTitle(), approved.getOrganizerId());
+            }
             // V2.0: 批准活动后，需要删除缓存中的活动详情和列表数据，以便重新加载最新数据
             activityCacheService.evictActivityAndListAfterCommit(id);
             return;
@@ -348,6 +356,11 @@ public class ActivityServiceImpl implements ActivityService {
         String normalizedReason = reason.trim();
         int updatedRows = activityMapper.rejectPendingActivity(id, reviewerId, normalizedReason);
         if (updatedRows > 0) {
+            Activity rejected = activityMapper.selectById(id);
+            if (rejected != null) {
+                outboxEventService.recordActivityRejected(
+                        id, rejected.getTitle(), rejected.getOrganizerId(), normalizedReason);
+            }
             return;
         }
 
@@ -396,6 +409,9 @@ public class ActivityServiceImpl implements ActivityService {
     public void cancelOrganizedActivity(Long organizerId, Long id) {
         int updatedRows = activityMapper.cancelOrganizedActivity(id, organizerId);
         if (updatedRows > 0) {
+            Activity canceled = activityMapper.selectById(id);
+            waitlistMapper.cancelAllWaitingByActivityId(id);
+            outboxEventService.recordActivityCanceled(id, canceled == null ? "" : canceled.getTitle());
             activityCacheService.evictActivityStockAndListAfterCommit(id);
             return;
         }
@@ -450,6 +466,9 @@ public class ActivityServiceImpl implements ActivityService {
     public void cancelActivity(Long id) {
         int updatedRows = activityMapper.cancelPublishedActivity(id);
         if (updatedRows > 0) {
+            Activity canceled = activityMapper.selectById(id);
+            waitlistMapper.cancelAllWaitingByActivityId(id);
+            outboxEventService.recordActivityCanceled(id, canceled == null ? "" : canceled.getTitle());
             activityCacheService.evictActivityStockAndListAfterCommit(id);
             return;
         }

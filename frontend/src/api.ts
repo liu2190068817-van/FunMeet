@@ -52,4 +52,12 @@ export const createCategory = (payload: Record<string, unknown>) => request(api.
 export const updateCategory = (id: number, payload: Record<string, unknown>) => request(api.patch<ApiResult<Category>>(`/admin/categories/${id}`, payload))
 export const setCategoryStatus = (id: number, status: string) => request(api.patch<ApiResult<Category>>(`/admin/categories/${id}/status`, { status }))
 export const adminUsers = () => request(api.get<ApiResult<Profile[]>>('/admin/users'))
+export interface NotificationItem { id: number; type: string; title: string; content: string; relatedActivityId?: number; read: boolean; readAt?: string; createdAt: string }
 export const setUserStatus = (id: number, status: string) => request(api.patch<ApiResult<Profile>>(`/admin/users/${id}/status`, { status }))
+export const getNotifications = () => request(api.get<ApiResult<NotificationItem[]>>('/users/me/notifications'))
+export const getUnreadNotificationCount = () => request(api.get<ApiResult<{ unreadCount: number }>>('/users/me/notifications/unread-count'))
+export interface WaitlistItem { waitlistId: number; activityId: number; activityTitle: string; activityStartAt: string; activityStatus: string; waitlistStatus: string; position?: number; createdAt: string; promotedAt?: string }
+export const markNotificationRead = (id: number) => request(api.patch<ApiResult<null>>(`/notifications/${id}/read`))
+export const joinWaitlist = (activityId: number) => request(api.post<ApiResult<WaitlistItem>>(`/activities/${activityId}/waitlist`))
+export const cancelWaitlist = (activityId: number) => request(api.delete<ApiResult<null>>(`/activities/${activityId}/waitlist/me`))
+export const getMyWaitlist = () => request(api.get<ApiResult<WaitlistItem[]>>('/users/me/waitlist'))

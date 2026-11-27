@@ -20,6 +20,44 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class GlobalExceptionHandler {
 
     /**
+     * 统一处理通知不存在或不属于当前用户的请求。
+     *
+     * @return 通知不存在错误响应
+     */
+    @ExceptionHandler(NotificationNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> notificationNotFound() {
+        return Result.error("NOTIFICATION_NOT_FOUND");
+    }
+
+    /**
+     * 统一处理活动尚未满员却尝试加入候补的请求。
+     */
+    @ExceptionHandler(ActivityNotFullException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<Void> activityNotFull() {
+        return Result.error("ACTIVITY_NOT_FULL");
+    }
+
+    /**
+     * 统一处理重复加入候补队列的请求。
+     */
+    @ExceptionHandler(AlreadyWaitlistedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<Void> alreadyWaitlisted() {
+        return Result.error("ALREADY_WAITLISTED");
+    }
+
+    /**
+     * 统一处理退出不存在候补记录的请求。
+     */
+    @ExceptionHandler(WaitlistNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> waitlistNotFound() {
+        return Result.error("WAITLIST_NOT_FOUND");
+    }
+
+    /**
      * 统一处理活动拒绝请求的业务校验错误。
      *
      * @return 活动拒绝请求错误响应
