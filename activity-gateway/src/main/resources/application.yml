@@ -1,0 +1,70 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: activity-gateway
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+      config:
+        enabled: ${NACOS_CONFIG_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+        file-extension: yaml
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: registration-by-activity
+              uri: ${GATEWAY_REGISTRATION_URI:lb://activity-registration-service}
+              order: 20
+              predicates:
+                - Path=/api/v1/activities/*/registrations/**,/api/v1/activities/*/waitlist/**
+            - id: registration-by-user
+              uri: ${GATEWAY_REGISTRATION_URI:lb://activity-registration-service}
+              order: 20
+              predicates:
+                - Path=/api/v1/users/me/registrations/**,/api/v1/organizer/activities/*/registrations/**
+            - id: activity-by-user
+              uri: ${GATEWAY_ACTIVITY_URI:lb://activity-activity-service}
+              order: 20
+              predicates:
+                - Path=/api/v1/users/me/organized-activities
+            - id: user-service
+              uri: ${GATEWAY_USER_URI:lb://activity-user-service}
+              order: 30
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/admin/users/**
+            - id: activity-service
+              uri: ${GATEWAY_ACTIVITY_URI:lb://activity-activity-service}
+              order: 30
+              predicates:
+                - Path=/api/v1/activities/**,/api/v1/categories/**,/api/v1/admin/activities/**,/api/v1/admin/categories/**
+            - id: notification-service
+              uri: ${GATEWAY_NOTIFICATION_URI:lb://activity-notification-service}
+              order: 30
+              predicates:
+                - Path=/api/v1/notifications/**
+  config:
+    import:
+      - optional:nacos:common-redis.yaml?group=COMMON_GROUP
+      - optional:nacos:activity-gateway.yaml?group=DEFAULT_GROUP
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

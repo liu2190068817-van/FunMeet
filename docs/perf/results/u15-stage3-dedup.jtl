@@ -1,0 +1,21 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1795517186996,112,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-7,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,111,0,42
+1795517186995,121,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-18,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,121,0,45
+1795517186996,121,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-20,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,121,0,40
+1795517186997,120,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-12,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,120,0,40
+1795517186999,118,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-16,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,118,0,39
+1795517186999,118,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-4,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,118,0,39
+1795517186998,119,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-2,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,119,0,40
+1795517186999,118,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-5,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,118,0,37
+1795517186998,121,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-3,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,121,0,39
+1795517186999,121,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-17,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,121,0,38
+1795517186999,118,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-15,text,false,,373,433,20,20,http://localhost:8080/api/v1/activities/1/registrations,118,0,38
+1795517186997,124,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-13,text,false,,373,433,18,18,http://localhost:8080/api/v1/activities/1/registrations,123,0,41
+1795517186995,138,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-1,text,false,,373,433,8,8,http://localhost:8080/api/v1/activities/1/registrations,138,0,42
+1795517186998,135,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-6,text,false,,373,433,8,8,http://localhost:8080/api/v1/activities/1/registrations,135,0,39
+1795517186998,135,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-10,text,false,,373,433,8,8,http://localhost:8080/api/v1/activities/1/registrations,135,0,38
+1795517186998,135,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-8,text,false,,373,433,8,8,http://localhost:8080/api/v1/activities/1/registrations,135,0,40
+1795517186999,137,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-11,text,false,,373,433,4,4,http://localhost:8080/api/v1/activities/1/registrations,136,0,37
+1795517186995,141,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-19,text,false,,373,433,4,4,http://localhost:8080/api/v1/activities/1/registrations,141,0,47
+1795517186999,140,POST U15 Same User Register Activity 1,409,,U15-Dedup-20-Clicks 1-9,text,false,,373,433,2,2,http://localhost:8080/api/v1/activities/1/registrations,140,0,38
+1795517186998,166,POST U15 Same User Register Activity 1,200,,U15-Dedup-20-Clicks 1-14,text,true,,470,433,1,1,http://localhost:8080/api/v1/activities/1/registrations,165,0,45

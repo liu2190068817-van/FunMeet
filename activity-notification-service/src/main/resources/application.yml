@@ -1,0 +1,37 @@
+server:
+  port: 8084
+  shutdown: graceful
+
+spring:
+  application:
+    name: activity-notification-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/funmeet_notification?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+      config:
+        enabled: ${NACOS_CONFIG_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+        file-extension: yaml
+  config:
+    import:
+      - optional:nacos:common-rocketmq.yaml?group=COMMON_GROUP
+      - optional:nacos:common-feign.yaml?group=COMMON_GROUP
+      - optional:nacos:activity-notification-service.yaml?group=DEFAULT_GROUP
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh

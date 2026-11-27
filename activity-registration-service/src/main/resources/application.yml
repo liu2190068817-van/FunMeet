@@ -1,0 +1,43 @@
+server:
+  port: 8083
+  shutdown: graceful
+
+spring:
+  application:
+    name: activity-registration-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/funmeet_registration?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+      config:
+        enabled: ${NACOS_CONFIG_ENABLED:true}
+        namespace: ${NACOS_NAMESPACE:dev}
+        file-extension: yaml
+  config:
+    import:
+      - optional:nacos:common-redis.yaml?group=COMMON_GROUP
+      - optional:nacos:common-rocketmq.yaml?group=COMMON_GROUP
+      - optional:nacos:common-feign.yaml?group=COMMON_GROUP
+      - optional:nacos:activity-registration-service.yaml?group=DEFAULT_GROUP
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh
